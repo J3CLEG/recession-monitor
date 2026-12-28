@@ -1,0 +1,21 @@
+{
+  "_about": "Figures that cannot be pulled automatically. The weekly briefing task updates this file from the publishers' own public releases.",
+  "ism": {
+    "source": "Institute for Supply Management, ISM Report On Business (public monthly release)",
+    "url_mfg": "https://www.ismworld.org/supply-management-news-and-reports/reports/ism-pmi-reports/pmi/november/",
+    "url_svc": "https://www.ismworld.org/supply-management-news-and-reports/reports/ism-pmi-reports/services/november/",
+    "next_mfg": "2027-01-05",
+    "next_svc": "2027-01-07",
+    "mfg": {"2025-12": 47.9, "2026-01": 52.6, "2026-02": 52.4, "2026-03": 52.7, "2026-04": 52.7, "2026-05": 54.0, "2026-06": 53.3, "2026-07": 55.6, "2026-08": 54.6, "2026-09": 54.5, "2026-10": 55.5, "2026-11": 55.4},
+    "svc": {"2025-12": 53.8, "2026-01": 53.8, "2026-02": 56.1, "2026-03": 54.0, "2026-04": 53.6, "2026-05": 54.5, "2026-06": 54.0, "2026-07": 54.1, "2026-08": 55.4, "2026-09": 54.9, "2026-10": 54.5, "2026-11": 55.8},
+    "mfg_detail": {"month": "2026-11", "rows": [["New orders", 56.9, 55.5], ["Production", 54.8, 59.0], ["Employment", 54.2, 52.4], ["Supplier deliveries", 60.2, 59.1], ["Inventories", 51.0, 51.4], ["Prices paid", 70.2, 75.2], ["Order backlog", 53.6, 54.6]]},
+    "svc_detail": {"month": "2026-11", "rows": [["Business activity", 59.4, 53.8], ["New orders", 61.9, 55.9], ["Employment", 48.9, 51.4], ["Prices paid", 68.5, 73.0]]}
+  },
+  "birth_death": {
+    "source": "BLS, CES net birth-death model (not seasonally adjusted, thousands)",
+    "url": "https://www.bls.gov/web/empsit/cesbd.htm",
+    "values": {"2025-04": 386, "2025-05": 173, "2025-06": -29, "2025-07": 254, "2025-08": 61, "2025-09": -170, "2025-10": 372, "2025-11": -31, "2025-12": -99,
+               "2026-01": -61, "2026-02": 90, "2026-03": -47, "2026-04": 391, "2026-05": 158, "2026-06": 8, "2026-07": 235, "2026-08": 74, "2026-09": -190, "2026-10": 412, "2026-11": -57}
+  },
+  "jobs_report": {"month": "2026-11", "released": "2026-12-04", "next": "2027-01-08", "url": "https://www.bls.gov/news.release/empsit.nr0.htm"}
+}

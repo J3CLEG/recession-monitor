@@ -1,0 +1,50 @@
+name: Rebuild site
+
+# Keeps the app current without anyone pushing a button.
+# Thursdays, about an hour after the 8:30 am ET jobless-claims release, and the first
+# two Fridays and Saturdays of each month to catch the BLS jobs report. It refetches every
+# series (FRED mirror of BLS, BEA, Census, Fed and Labor Dept. data), recomputes the
+# signal board, rebuilds index.html and commits only when the data changed.
+# It can also be run by hand from the Actions tab.
+# The written briefing (src/briefing.json) and data/manual.json are not touched here;
+# the app labels the briefing when it lags the numbers.
+on:
+  schedule:
+    - cron: '23 14 * * 4'
+    - cron: '23 14,20 1-10 * 5'
+    - cron: '23 15 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rebuild-site
+  cancel-in-progress: false
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Fetch series and recompute
+        run: python3 -I src/pipeline.py raw data --fetch
+      - name: Rebuild the app if the data changed
+        run: |
+          if git diff --quiet -- data && [ "${{ github.event_name }}" = "schedule" ]; then
+            echo "No new data"; echo "SKIP=1" >> "$GITHUB_ENV"; exit 0
+          fi
+          python3 -I src/build.py
+      - name: Commit to main
+        if: env.SKIP != '1'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data index.html version.json
+          git diff --cached --quiet && echo "Nothing changed" && exit 0
+          git commit -m "Rebuild site from latest data"
+          git pull --rebase origin main
+          git push origin HEAD:main

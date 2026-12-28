@@ -1,0 +1,19 @@
+{
+  "as_of": "November 2026 jobs report, data through December 24",
+  "jobs_month": "2026-11",
+  "headline": "No recession signal. But the jobless rate is falling for the wrong reason.",
+  "paragraphs": [
+    "Eight of 41 signals are flashing and the board reads 13 out of 100. A year ago it read 27. Layoffs are low: new jobless claims are running 15% under last December, and ISM's factory and services surveys both sit above 55.",
+    "Hiring is the weak side. Payrolls fell 6,000 in November and have averaged 47,000 a month since August. Only 6 of 13 industries have more jobs than three months ago. Of the last 18 monthly payroll numbers, 13 were later revised down, by 672,000 jobs in all.",
+    "Unemployment is 4.0%, down from 4.5% a year ago. Over that year the number of people working barely moved (down 123,000 in the household survey) while the labor force shrank by a million. Had participation stayed at 62.5%, the rate would be 5.1%."
+  ],
+  "macro": "The Fed raised rates to 4.00-4.25% on December 9 with inflation at 3.7%. The 10-year Treasury is near 5%, mortgages are 7.2%, and building permits are down 14% from a year ago. Third-quarter GDP grew at about a 4.3% annual rate. The Atlanta Fed's tracker has the fourth quarter under 1%.",
+  "micro": "Pay rose 3.0% over the year and prices rose 3.7%, so an hour of work buys 0.7% less. The average unemployed person has been looking for 27 weeks, four weeks longer than a year ago. In November more people left unemployment by ending the search (1.61 million) than by getting hired (1.48 million). Health care and private education supplied 482,000 of the 760,000 jobs added in 12 months.",
+  "watch": [
+    "December jobs report, January 8. It carries five years of household-survey revisions, so the participation numbers could move.",
+    "Weekly claims, every Thursday. Under 200,000 means layoffs have not started.",
+    "ISM manufacturing January 5, services January 7. The services employment index was 48.9 in November.",
+    "Total hours worked: up 0.6% on the year, just above the watch line."
+  ],
+  "insight": "The standard recession alarms run on the unemployment rate, and that rate can't rise when the people losing ground leave the count. This doesn't look like discouragement, though: the number who say they want a job fell 11% and discouraged workers nearly halved. The workforce itself is shrinking. That lets a falling jobless rate sit beside near-zero hiring, and it means hours, real income and claims will warn you before the Sahm rule does."
+}

@@ -1,0 +1,567 @@
+<title>Recession Monitor</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Recession">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: phone app shell. Sticky title bar, one scrolling column, fixed bottom tab bar.
+   Signature: the signal board, a control-room lamp panel with one lamp per recession indicator. */
+:root {
+  --bg: #EDF0F2; --surface: #FFFFFF; --sunk: #E2E6EA; --ink: #15202B; --muted: #56626E; --line: #CDD4DB;
+  --focus: #1D5FB0; --good: #2B7A4B; --warn: #A86B12; --bad: #AE3434;
+  --good-bg: #DCEFE3; --warn-bg: #F6E7C8; --bad-bg: #F6D9D9;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894;
+  --grid: rgba(21,32,43,.09); --rec: rgba(21,32,43,.07); --tabbar: rgba(255,255,255,.9);
+  --f-display: "Barlow Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --f-body: "IBM Plex Sans", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0E1419; --surface: #172029; --sunk: #111920; --ink: #E4E9EE; --muted: #93A0AC; --line: #2A3641;
+  --focus: #7FB0F0; --good: #5BC487; --warn: #E0A84A; --bad: #EE7272;
+  --good-bg: #173527; --warn-bg: #3B2E12; --bad-bg: #401C1E;
+  --s1: #338ced; --s2: #e76624; --s3: #00a888;
+  --grid: rgba(228,233,238,.1); --rec: rgba(228,233,238,.08); --tabbar: rgba(23,32,41,.92); color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0E1419; --surface: #172029; --sunk: #111920; --ink: #E4E9EE; --muted: #93A0AC; --line: #2A3641;
+  --focus: #7FB0F0; --good: #5BC487; --warn: #E0A84A; --bad: #EE7272;
+  --good-bg: #173527; --warn-bg: #3B2E12; --bad-bg: #401C1E;
+  --s1: #338ced; --s2: #e76624; --s3: #00a888;
+  --grid: rgba(228,233,238,.1); --rec: rgba(228,233,238,.08); --tabbar: rgba(23,32,41,.92); color-scheme: dark; }
+
+* { box-sizing: border-box; }
+html, body { background: var(--bg); }
+body { color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.45; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.app { max-width: 680px; margin-inline: auto; padding: 0 max(14px, env(safe-area-inset-right, 0px)) calc(84px + env(safe-area-inset-bottom, 0px)) max(14px, env(safe-area-inset-left, 0px)); }
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); padding: 12px 0 8px; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.bar h1 { font-family: var(--f-display); font-weight: 600; font-size: 31px; line-height: 1; margin: 0; letter-spacing: .01em; }
+.bar .mark { font-family: var(--f-display); font-weight: 600; font-size: 15px; color: var(--muted); letter-spacing: .08em; display: block; margin-bottom: 3px; }
+.bar .asof { color: var(--muted); font-size: 12px; text-align: right; line-height: 1.3; }
+.view { display: flex; flex-direction: column; gap: 12px; }
+.panel { background: var(--surface); border-radius: 14px; padding: 15px; min-width: 0; }
+.panel > h2 { font-family: var(--f-display); font-weight: 600; font-size: 21px; line-height: 1.15; margin: 0 0 4px; letter-spacing: .01em; }
+.panel > .lede { color: var(--muted); font-size: 13.5px; margin: 0 0 10px; max-width: 64ch; }
+.note { color: var(--muted); font-size: 12.5px; margin: 10px 0 0; max-width: 68ch; }
+.note a, .src a { color: var(--focus); }
+.num { font-variant-numeric: tabular-nums; }
+
+/* briefing */
+.brief h2 { font-size: 26px; line-height: 1.12; margin-bottom: 10px; text-wrap: balance; }
+.brief p { margin: 0 0 10px; max-width: 64ch; }
+.brief .lens { border-left: 3px solid var(--line); padding-left: 11px; margin: 12px 0; }
+.brief .lens b { font-weight: 600; }
+.brief ul { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.brief li { display: grid; grid-template-columns: 14px 1fr; gap: 6px; font-size: 14px; }
+.brief li::before { content: "›"; color: var(--muted); font-weight: 600; }
+.insight { background: var(--sunk); border-radius: 10px; padding: 12px; margin-top: 12px; }
+.insight h3 { font-family: var(--f-display); font-size: 17px; font-weight: 600; margin: 0 0 4px; }
+.insight p { margin: 0; font-size: 14px; }
+.stale { background: var(--warn-bg); color: var(--ink); border-radius: 8px; padding: 8px 10px; font-size: 13px; margin-bottom: 10px; }
+
+/* heat */
+.heat-top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.heat-top .big { font-family: var(--f-display); font-weight: 600; font-size: 54px; line-height: .95; }
+.heat-top .of { color: var(--muted); font-size: 14px; }
+.counts { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 2px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 99px; padding: 3px 10px 3px 8px; font-size: 13px; font-weight: 500; background: var(--sunk); }
+.g0 { color: var(--good); } .g1 { color: var(--warn); } .g2 { color: var(--bad); } .gx { color: var(--muted); }
+.glyph { font-size: 11px; line-height: 1; width: 12px; text-align: center; display: inline-block; }
+
+/* signal board */
+.board-group { margin-top: 12px; }
+.board-group h3 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 0 0 6px; display: flex; justify-content: space-between; }
+.lamps { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 6px; }
+.lamp { height: 38px; border-radius: 8px; display: grid; place-items: center; font-size: 15px; background: var(--sunk); box-shadow: inset 0 0 0 1px var(--line); }
+.lamp.s0 { background: var(--good-bg); color: var(--good); } .lamp.s1 { background: var(--warn-bg); color: var(--warn); } .lamp.s2 { background: var(--bad-bg); color: var(--bad); }
+.lamp[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--ink); }
+.sig { border-top: 1px solid var(--line); padding: 11px 0; display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; align-items: start; width: 100%; text-align: left; }
+.sig:first-of-type { border-top: 0; }
+.sig .t { font-weight: 500; }
+.sig .r { color: var(--muted); font-size: 12.5px; }
+.sig .v { font-weight: 600; text-align: right; white-space: nowrap; }
+.strip { display: flex; gap: 1px; margin-top: 6px; height: 8px; }
+.strip i { flex: 1; border-radius: 1px; background: var(--sunk); }
+.strip i.s0 { background: var(--good); opacity: .45; } .strip i.s1 { background: var(--warn); } .strip i.s2 { background: var(--bad); }
+details.all > summary { cursor: pointer; font-weight: 500; padding: 6px 0; color: var(--focus); list-style: none; }
+details.all > summary::-webkit-details-marker { display: none; }
+
+/* data rows */
+.rows { display: flex; flex-direction: column; }
+.row { display: grid; grid-template-columns: 1fr 64px auto; gap: 4px 10px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line); width: 100%; text-align: left; }
+.rows .row:first-child { border-top: 0; }
+.row .name { font-weight: 500; line-height: 1.25; }
+.row .per { color: var(--muted); font-size: 12px; }
+.row .val { font-family: var(--f-display); font-weight: 600; font-size: 25px; line-height: 1; text-align: right; white-space: nowrap; }
+.row .cmp { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.chip { background: var(--sunk); border-radius: 7px; padding: 4px 7px; font-size: 12px; line-height: 1.25; min-width: 0; }
+.chip span { color: var(--muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip b { font-weight: 600; white-space: nowrap; }
+.up-bad, .dn-bad { color: var(--bad); } .up-good, .dn-good { color: var(--good); }
+svg { display: block; overflow: visible; }
+svg text { fill: var(--muted); font-family: var(--f-body); font-size: 11px; }
+
+/* segmented control */
+.seg { display: flex; background: var(--sunk); border-radius: 10px; padding: 3px; gap: 2px; }
+.seg button { flex: 1; padding: 7px 4px; border-radius: 8px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+
+/* charts */
+.chart { position: relative; margin-top: 8px; touch-action: pan-y; }
+.tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); border-radius: 7px; padding: 5px 8px; font-size: 12px; line-height: 1.35; white-space: nowrap; z-index: 3; transform: translate(-50%, -100%); }
+.tip b { font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; margin-top: 8px; }
+.legend i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+.legend i.dot { width: 9px; height: 9px; border-radius: 50%; }
+.legend i.ring { width: 9px; height: 9px; border-radius: 50%; background: none !important; box-shadow: inset 0 0 0 2px var(--muted); }
+
+/* dot ladder (now vs a year ago) */
+.ladder { display: grid; gap: 9px; margin-top: 10px; }
+.rung { display: grid; grid-template-columns: minmax(0, 46%) 1fr 46px; gap: 8px; align-items: center; font-size: 13px; }
+.rung .track { position: relative; height: 14px; }
+.rung .track::before { content: ""; position: absolute; left: 0; right: 0; top: 6px; height: 2px; background: var(--grid); border-radius: 1px; }
+.rung .link { position: absolute; top: 6px; height: 2px; background: var(--muted); opacity: .6; }
+.rung .now, .rung .ago { position: absolute; top: 2px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; }
+.rung .now { background: var(--s1); box-shadow: 0 0 0 2px var(--surface); }
+.rung .ago { box-shadow: inset 0 0 0 2px var(--muted); background: var(--surface); }
+.rung .v { text-align: right; font-weight: 600; }
+
+/* horizontal bars */
+.hbars { display: grid; gap: 7px; margin-top: 10px; }
+.hb { display: grid; grid-template-columns: minmax(0, 40%) 1fr 54px; gap: 8px; align-items: center; font-size: 13px; }
+.hb .track { position: relative; height: 12px; }
+.hb .zero { position: absolute; top: -3px; bottom: -3px; width: 1px; background: var(--muted); opacity: .5; }
+.hb .fill { position: absolute; top: 0; bottom: 0; background: var(--s1); }
+.hb .fill.pos { border-radius: 0 4px 4px 0; } .hb .fill.neg { border-radius: 4px 0 0 4px; }
+.hb .v { text-align: right; font-weight: 600; }
+
+/* funnel */
+.funnel { display: grid; gap: 8px; margin-top: 10px; }
+.fn { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-size: 14px; }
+.fn .bar { grid-column: 1 / -1; height: 10px; border-radius: 0 4px 4px 0; background: var(--s1); min-width: 3px; }
+.fn .sub { grid-column: 1 / -1; color: var(--muted); font-size: 12.5px; }
+.fn b { font-weight: 600; }
+
+/* tables */
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th { text-align: right; font-weight: 500; color: var(--muted); font-size: 12px; padding: 4px 0 6px 8px; }
+th:first-child, td:first-child { text-align: left; padding-left: 0; }
+td { text-align: right; padding: 7px 0 7px 8px; border-top: 1px solid var(--line); }
+.scroll { overflow-x: auto; }
+
+/* state tile map */
+.tiles { display: grid; grid-template-columns: repeat(11, 1fr); gap: 3px; margin-top: 10px; }
+.tile { aspect-ratio: 1; border-radius: 5px; font-size: 10.5px; font-weight: 600; display: grid; place-items: center; background: var(--sunk); }
+.tile.s0 { background: var(--good-bg); color: var(--good); } .tile.s1 { background: var(--warn-bg); color: var(--warn); } .tile.s2 { background: var(--bad); color: var(--surface); }
+.tile[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ink); }
+.statebox { background: var(--sunk); border-radius: 9px; padding: 9px 11px; margin-top: 10px; font-size: 13.5px; min-height: 44px; }
+
+/* flows */
+.flow-svg text.n { fill: var(--ink); font-weight: 600; font-size: 13px; }
+.flow-svg text.f { fill: var(--ink); font-size: 12px; font-weight: 500; }
+
+/* sheet */
+.scrim { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
+.sheet { background: var(--surface); width: min(680px, 100%); max-height: 92dvh; overflow-y: auto; border-radius: 18px 18px 0 0; padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px)); }
+.sheet header { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.sheet h2 { font-family: var(--f-display); font-weight: 600; font-size: 24px; line-height: 1.12; margin: 0; }
+.sheet .close { background: var(--sunk); border-radius: 99px; width: 34px; height: 34px; flex: none; font-size: 18px; line-height: 1; }
+.sheet .big { font-family: var(--f-display); font-weight: 600; font-size: 44px; line-height: 1; margin: 10px 0 2px; }
+.sheet .src { color: var(--muted); font-size: 12.5px; margin-top: 10px; }
+
+/* tab bar */
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: var(--tabbar); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.tabs div { max-width: 680px; margin-inline: auto; display: grid; grid-template-columns: repeat(6, 1fr); }
+.tabs button { padding: 8px 2px 7px; display: grid; justify-items: center; gap: 2px; font-size: 11px; font-weight: 500; color: var(--muted); }
+.tabs button svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.tabs button[aria-current="page"] { color: var(--focus); }
+@media (prefers-reduced-motion: no-preference) { .sheet { animation: rise .18s ease-out; } @keyframes rise { from { transform: translateY(24px); opacity: .6; } } }
+</style>
+
+<div class="app">
+  <div class="bar">
+    <div><span class="mark">J3C</span><h1>Recession Monitor</h1></div>
+    <div class="asof" id="asof"></div>
+  </div>
+  <main id="view" class="view"></main>
+</div>
+<nav class="tabs" aria-label="Sections"><div id="tabs"></div></nav>
+<div id="sheet-host"></div>
+
+<script>
+const D = /*__DATA__*/null;
+const S = D.series, BR = D.briefing || {};
+const $ = (h) => { const t = document.createElement("template"); t.innerHTML = h.trim(); return t.content.firstElementChild; };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const mlabel = (m, long) => m ? MON[+m.slice(5, 7) - 1] + (long ? " " + m.slice(0, 4) : " '" + m.slice(2, 4)) : "";
+const midx = (m) => (+m.slice(0, 4) - +D.start.slice(0, 4)) * 12 + (+m.slice(5, 7) - +D.start.slice(5, 7));
+const mfrom = (i) => { const t = +D.start.slice(0, 4) * 12 + (+D.start.slice(5, 7) - 1) + i; return Math.floor(t / 12) + "-" + String(t % 12 + 1).padStart(2, "0"); };
+const dlabel = (d) => MON[+d.slice(5, 7) - 1] + " " + +d.slice(8, 10) + ", " + d.slice(0, 4);
+const sign = (v) => (v > 0 ? "+" : v < 0 ? "−" : "");
+const GLYPH = ["●", "▲", "■"], SNAME = ["Calm", "Watch", "Warning"];
+
+function fnum(v, dec) { return Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec }); }
+function fval(s, v) {
+  if (v == null) return "n/a";
+  const neg = v < 0 ? "−" : "", a = Math.abs(v), d = s.dec;
+  switch (s.unit) {
+    case "pct": return neg + fnum(a, d) + "%";
+    case "pp": return neg + fnum(a, d) + " pts";
+    case "k": return neg + (a >= 1000 ? fnum(a / 1000, a >= 100000 ? 1 : 2) + "M" : fnum(a, 0) + "K");
+    case "m": return neg + fnum(a, d) + "M";
+    case "bn": return neg + "$" + (a >= 1000 ? fnum(a / 1000, 2) + "T" : fnum(a, d) + "B");
+    case "usd": return neg + "$" + fnum(a, d);
+    case "hrs": return neg + fnum(a, d) + " hrs";
+    case "wks": return neg + fnum(a, d) + " wks";
+    default: return neg + fnum(a, d);
+  }
+}
+function fchg(s, v) {
+  if (v == null) return "n/a";
+  const a = Math.abs(v), g = sign(v);
+  if (s.mode === "pct") return g + fnum(a, 1) + "%";
+  switch (s.unit) {
+    case "pct": case "pp": return g + fnum(a, Math.max(1, s.dec)) + " pts";
+    case "k": return g + (a >= 1000 ? fnum(a / 1000, 2) + "M" : fnum(a, 0) + "K");
+    case "hrs": return g + fnum(a, 1) + " hrs";
+    case "wks": return g + fnum(a, 1) + " wks";
+    default: return g + fnum(a, Math.max(1, s.dec));
+  }
+}
+function tone(s, v) {
+  if (v == null || !v || s.bad === "none") return "";
+  const up = v > 0;
+  return up ? (s.bad === "up" ? "up-bad" : "up-good") : (s.bad === "down" ? "dn-bad" : "dn-good");
+}
+const arrow = (v) => (v == null || !v ? "" : v > 0 ? "▲ " : "▼ ");
+function period(s) {
+  if (s.date) return "Week of " + mlabel(s.date.slice(0, 7)).split(" ")[0] + " " + +s.date.slice(8, 10);
+  if (s.freq === "q") return "Q" + (Math.floor((+s.month.slice(5, 7) - 1) / 3) + 1) + " " + s.month.slice(0, 4);
+  return mlabel(s.month, true);
+}
+const latest = (s) => (s.latest != null ? s.latest : s.value);
+
+/* ---------- small charts ---------- */
+function spark(s, n = 60, w = 64, h = 26) {
+  const v = s.v.slice(-n).map((x, i) => [i, x]).filter((p) => p[1] != null);
+  if (v.length < 2) return "<span></span>";
+  const ys = v.map((p) => p[1]), lo = Math.min(...ys), hi = Math.max(...ys), sp = hi - lo || 1, x0 = v[0][0], xs = v[v.length - 1][0] - x0 || 1;
+  const pt = (p) => [((p[0] - x0) / xs) * (w - 4) + 2, h - 3 - ((p[1] - lo) / sp) * (h - 6)];
+  const d = v.map((p, i) => (i ? "L" : "M") + pt(p).map((z) => z.toFixed(1)).join(" ")).join("");
+  const e = pt(v[v.length - 1]);
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><path d="${d}" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linejoin="round"/><circle cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="2.5" fill="var(--s1)"/></svg>`;
+}
+function niceTicks(lo, hi, n = 4) {
+  const span = hi - lo || 1, step0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(step0)));
+  const step = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((k) => k >= step0);
+  const out = []; for (let t = Math.ceil(lo / step) * step; t <= hi + 1e-9; t += step) out.push(+t.toFixed(6));
+  return out;
+}
+/* line chart: series = [{label, color, vals (aligned to D.start), fmt}] */
+function lineChart(host, series, o = {}) {
+  host.innerHTML = "";
+  const W = host.clientWidth || 320, H = o.h || 190, pl = 40, pr = o.labels ? 64 : 10, pt = 10, pb = 22;
+  const i0 = Math.max(0, o.from ? midx(o.from) : 0), i1 = Math.max(...series.map((s) => s.vals.length - 1));
+  let lo = Infinity, hi = -Infinity;
+  series.forEach((s) => { for (let i = i0; i <= i1; i++) { const v = s.vals[i]; if (v != null) { lo = Math.min(lo, v); hi = Math.max(hi, v); } } });
+  if (!isFinite(lo)) { host.innerHTML = '<p class="note">No data in this range.</p>'; return; }
+  if (o.zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+  (o.lines || []).forEach((l) => { lo = Math.min(lo, l.v); hi = Math.max(hi, l.v); });
+  const pad = (hi - lo || 1) * 0.08; lo -= pad; hi += pad;
+  const X = (i) => pl + ((i - i0) / (i1 - i0 || 1)) * (W - pl - pr), Y = (v) => pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb);
+  const fmt = o.fmt || ((v) => fnum(v, 1));
+  let g = "";
+  (D.recessions || []).forEach(([a, b]) => { const x0 = Math.max(i0, midx(a)), x1 = Math.min(i1, midx(b) + 1); if (x1 > x0) g += `<rect x="${X(x0)}" y="${pt}" width="${X(x1) - X(x0)}" height="${H - pt - pb}" fill="var(--rec)"/>`; });
+  niceTicks(lo, hi).forEach((t) => { g += `<line x1="${pl}" x2="${W - pr}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--grid)"/><text x="${pl - 6}" y="${Y(t) + 4}" text-anchor="end">${(t < 0 ? "−" : "") + fmt(Math.abs(t))}</text>`; });
+  if (lo < 0 && hi > 0) g += `<line x1="${pl}" x2="${W - pr}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--muted)" stroke-opacity=".6"/>`;
+  (o.lines || []).forEach((l) => { g += `<line x1="${pl}" x2="${W - pr}" y1="${Y(l.v)}" y2="${Y(l.v)}" stroke="var(--muted)" stroke-dasharray="3 3"/><text x="${W - pr}" y="${Y(l.v) - 4}" text-anchor="end">${esc(l.label)}</text>`; });
+  const yrs = Math.ceil((i1 - i0) / 12), stepY = yrs > 12 ? 4 : yrs > 6 ? 2 : 1;
+  for (let i = i0; i <= i1; i++) { const m = mfrom(i); if (m.slice(5) === "01" && (+m.slice(0, 4)) % stepY === 0 && X(i) < W - pr - 14) g += `<text x="${X(i)}" y="${H - 6}">${m.slice(0, 4)}</text>`; }
+  series.forEach((s) => {
+    let d = "", pen = false, last = null;
+    for (let i = i0; i <= i1; i++) { const v = s.vals[i]; if (v == null) continue; d += (pen ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1); pen = true; last = [i, v]; }
+    g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    if (last) { g += `<circle cx="${X(last[0])}" cy="${Y(last[1])}" r="4" fill="${s.color}" stroke="var(--surface)" stroke-width="2"/>`; if (o.labels) g += `<text x="${X(last[0]) + 8}" y="${Y(last[1]) + 4}" style="fill:var(--ink);font-weight:600">${esc(s.short || s.label)}</text>`; }
+  });
+  const svg = $(`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.title || series.map((s) => s.label).join(", "))}">${g}<line class="cross" y1="${pt}" y2="${H - pb}" stroke="var(--muted)" visibility="hidden"/></svg>`);
+  host.appendChild(svg);
+  const tip = $('<div class="tip" hidden></div>'); host.appendChild(tip);
+  const cross = svg.querySelector(".cross");
+  const move = (ev) => {
+    const r = svg.getBoundingClientRect(), x = ev.clientX - r.left;
+    let i = Math.round(i0 + ((x - pl) / (W - pl - pr)) * (i1 - i0)); i = Math.max(i0, Math.min(i1, i));
+    const rowsT = series.map((s) => { let j = i; while (j >= i0 && s.vals[j] == null) j--; return j < i0 || i - j > 3 ? null : `${series.length > 1 ? esc(s.short || s.label) + " " : ""}<b>${(s.fmt || fmt)(s.vals[j], true)}</b>`; }).filter(Boolean);
+    if (!rowsT.length) return;
+    cross.setAttribute("x1", X(i)); cross.setAttribute("x2", X(i)); cross.setAttribute("visibility", "visible");
+    tip.innerHTML = mlabel(mfrom(i), true) + "<br>" + rowsT.join("<br>"); tip.hidden = false;
+    tip.style.left = Math.max(60, Math.min(W - 60, X(i))) + "px"; tip.style.top = pt + 4 + "px";
+  };
+  svg.addEventListener("pointermove", move); svg.addEventListener("pointerdown", move);
+  svg.addEventListener("pointerleave", () => { tip.hidden = true; cross.setAttribute("visibility", "hidden"); });
+}
+/* vertical bars with a zero baseline */
+function barChart(host, labels, vals, fmt, o = {}) {
+  host.innerHTML = "";
+  const W = host.clientWidth || 320, H = o.h || 170, pl = 44, pr = 6, pt = 12, pb = 22, n = vals.length;
+  let lo = Math.min(0, ...vals.filter((v) => v != null)), hi = Math.max(0, ...vals.filter((v) => v != null));
+  const pad = (hi - lo || 1) * 0.08; hi += pad; if (lo < 0) lo -= pad;
+  const bw = (W - pl - pr) / n, Y = (v) => pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb);
+  let g = "";
+  niceTicks(lo, hi, 3).forEach((t) => { g += `<line x1="${pl}" x2="${W - pr}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--grid)"/><text x="${pl - 6}" y="${Y(t) + 4}" text-anchor="end">${fmt(t)}</text>`; });
+  vals.forEach((v, i) => {
+    if (v == null) return;
+    const x = pl + i * bw + 1, w = Math.max(2, bw - 2), y0 = Y(0), y1 = Y(v), top = Math.min(y0, y1), hgt = Math.max(1, Math.abs(y1 - y0)), r = Math.min(4, w / 2, hgt);
+    const d = v >= 0 ? `M${x} ${y0}V${top + r}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}V${y0}z` : `M${x} ${y0}V${top + hgt - r}q0 ${r} ${r} ${r}h${w - 2 * r}q${r} 0 ${r} ${-r}V${y0}z`;
+    g += `<path d="${d}" fill="var(--s1)" data-i="${i}"/><rect x="${pl + i * bw}" y="${pt}" width="${bw}" height="${H - pt - pb}" fill="transparent" data-i="${i}"/>`;
+  });
+  g += `<line x1="${pl}" x2="${W - pr}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--muted)"/>`;
+  const every = Math.ceil(n / 6);
+  labels.forEach((l, i) => { if ((n - 1 - i) % every === 0) g += `<text x="${pl + i * bw + bw / 2}" y="${H - 6}" text-anchor="middle">${esc(l)}</text>`; });
+  const svg = $(`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.title || "")}">${g}</svg>`);
+  host.appendChild(svg);
+  const tip = $('<div class="tip" hidden></div>'); host.appendChild(tip);
+  const move = (ev) => { const i = ev.target.dataset && ev.target.dataset.i; if (i == null) return; tip.innerHTML = esc(o.long ? o.long[i] : labels[i]) + "<br><b>" + fmt(vals[i]) + "</b>"; tip.hidden = false; tip.style.left = Math.max(50, Math.min(W - 50, pl + i * bw + bw / 2)) + "px"; tip.style.top = Math.min(Y(0), Y(vals[i])) - 4 + "px"; };
+  svg.addEventListener("pointermove", move); svg.addEventListener("pointerdown", move); svg.addEventListener("pointerleave", () => (tip.hidden = true));
+}
+
+/* ---------- shared pieces ---------- */
+function row(key, o = {}) {
+  const s = S[key]; if (!s || s.value == null) return "";
+  const q = s.q || {}, lab = o.label || s.label;
+  const c = (title, v) => { const txt = v == null ? "n/a" : fchg(s, v).replace(/^[+−]/, ""), flat = v == null || !/[1-9]/.test(txt); return `<div class="chip"><span>${title}</span><b class="num ${flat ? "" : tone(s, v)}">${flat ? "" : arrow(v)}${txt}</b></div>`; };
+  const qa = q.label ? q.label.split(" ")[0] : "Qtr", qp = q.prev_label ? q.prev_label.split(" ")[0] : "prior", yy = q.label ? "'" + String(+q.label.slice(-4) - 1).slice(2) : "";
+  const qn = q.quarterly ? "vs. prior quarter" : `QTD vs. ${qp}`;
+  const qy = q.quarterly ? "vs. year-ago qtr" : `QTD vs. ${qa} ${yy}`;
+  return `<button class="row" data-key="${key}"><span><span class="name">${esc(lab)}</span><br><span class="per">${period(s)}</span></span>${spark(s)}<span class="val num">${fval(s, latest(s))}</span>
+    <span class="cmp">${c("Year over year", s.yoy)}${c(qn, q.vs_prev)}${c(qy, q.vs_yago)}</span></button>`;
+}
+const rows = (keys) => `<div class="rows">${keys.map((k) => row(k)).join("")}</div>`;
+const panel = (title, lede, body, note) => `<section class="panel"><h2>${title}</h2>${lede ? `<p class="lede">${lede}</p>` : ""}${body}${note ? `<p class="note">${note}</p>` : ""}</section>`;
+const QNOTE = "Each row compares three ways. Year over year: the latest reading against the same month a year ago. QTD (quarter to date): this quarter's average so far against last quarter's full average, then against the same months of the year-ago quarter. Tap any row for its full history.";
+
+function ladder(keys, o = {}) {
+  const items = keys.map((k) => S[k]).filter((s) => s && s.value != null);
+  const all = items.flatMap((s) => [s.value, s.yago]).filter((v) => v != null), lo = Math.min(...all), hi = Math.max(...all), a = Math.max(0, lo - (hi - lo) * 0.12), b = hi + (hi - lo) * 0.06;
+  const P = (v) => (((v - a) / (b - a)) * 100).toFixed(1) + "%";
+  return `<div class="ladder">${items.map((s, i) => `<div class="rung"><span>${esc((o.labels && o.labels[i]) || s.label)}</span><span class="track">${s.yago != null ? `<i class="link" style="left:${P(Math.min(s.value, s.yago))};width:${(Math.abs(s.value - s.yago) / (b - a) * 100).toFixed(1)}%"></i><i class="ago" style="left:${P(s.yago)}" title="A year ago: ${fval(s, s.yago)}"></i>` : ""}<i class="now" style="left:${P(s.value)}"></i></span><span class="v num">${fval(s, s.value)}</span></div>`).join("")}</div>
+  <div class="legend"><span><i class="dot" style="background:var(--s1)"></i>${mlabel(items[0].month, true)}</span><span><i class="ring"></i>A year earlier</span></div>`;
+}
+function hbars(list, fmt) {
+  const m = Math.max(...list.map((x) => Math.abs(x[1]))), hasNeg = list.some((x) => x[1] < 0), z = hasNeg ? 50 : 0, span = hasNeg ? 50 : 100;
+  return `<div class="hbars">${list.map(([l, v]) => `<div class="hb"><span>${esc(l)}</span><span class="track"><i class="zero" style="left:${z}%"></i><i class="fill ${v < 0 ? "neg" : "pos"}" style="${v < 0 ? `left:${(z - (Math.abs(v) / m) * span).toFixed(1)}%;width:${((Math.abs(v) / m) * span).toFixed(1)}%` : `left:${z}%;width:${((v / m) * span).toFixed(1)}%`}"></i></span><span class="v num">${fmt(v)}</span></div>`).join("")}</div>`;
+}
+
+/* ---------- detail sheet ---------- */
+function openSheet(inner, after) {
+  const host = document.getElementById("sheet-host");
+  host.innerHTML = `<div class="scrim"><div class="sheet" role="dialog" aria-modal="true">${inner}</div></div>`;
+  const close = () => { host.innerHTML = ""; document.removeEventListener("keydown", onKey); };
+  const onKey = (e) => e.key === "Escape" && close();
+  document.addEventListener("keydown", onKey);
+  host.querySelector(".scrim").addEventListener("click", (e) => { if (e.target.classList.contains("scrim")) close(); });
+  host.querySelector(".close").addEventListener("click", close);
+  host.querySelector(".close").focus();
+  if (after) after(host);
+}
+function seriesSheet(key) {
+  const s = S[key], q = s.q || {};
+  const t = (a, b, cls = "") => `<tr><td>${a}</td><td class="num ${cls}">${b}</td></tr>`;
+  const qd = q.quarterly ? "" : ` (${q.n} of 3 months)`;
+  openSheet(`<header><h2>${esc(s.label)}</h2><button class="close" aria-label="Close">×</button></header>
+    <div class="big num">${fval(s, latest(s))}</div><div class="per" style="color:var(--muted);font-size:13px">${period(s)}${s.date ? `, month average ${fval(s, s.value)}` : ""}</div>
+    <div class="seg" style="margin-top:12px" id="rng"><button data-y="3">3 years</button><button data-y="10" aria-pressed="true">10 years</button><button data-y="99">Since 2006</button></div>
+    <div class="chart" id="sheet-chart"></div>
+    <p class="note" style="margin-top:4px">Shaded bands are recessions as dated by NBER.</p>
+    <table style="margin-top:10px">
+      ${t("A year earlier (" + mlabel(s.month ? (+s.month.slice(0, 4) - 1) + s.month.slice(4) : "", true) + ")", fval(s, s.yago))}
+      ${t("Change from a year ago", fchg(s, s.yoy), tone(s, s.yoy))}
+      ${q.cur != null ? t(q.label + (q.quarterly ? "" : " average to date" + qd), fval(s, q.cur)) : ""}
+      ${q.prev != null ? t((q.prev_label || "Prior quarter") + (q.quarterly ? "" : " average"), fval(s, q.prev)) : ""}
+      ${q.vs_prev != null ? t("Quarter to date vs. prior quarter", fchg(s, q.vs_prev), tone(s, q.vs_prev)) : ""}
+      ${q.yago != null ? t("Same months a year ago", fval(s, q.yago)) : ""}
+      ${q.vs_yago != null ? t("Quarter to date vs. a year ago", fchg(s, q.vs_yago), tone(s, q.vs_yago)) : ""}
+    </table>
+    ${q.yago_missing && q.yago_missing.length ? `<p class="note">No reading exists for ${q.yago_missing.map((m) => mlabel(m, true)).join(", ")}: the 2025 government shutdown stopped the household survey that month, so year-ago comparisons use the months that exist.</p>` : ""}
+    ${s.note ? `<p class="note">${esc(s.note)}</p>` : ""}
+    <p class="src">Source: ${esc(s.src)}${s.id ? ` · <a href="https://fred.stlouisfed.org/series/${s.id}" target="_blank" rel="noopener">series ${s.id}</a>` : ""}</p>`,
+  (host) => {
+    const draw = (y) => { const end = midx(s.end), from = y >= 99 ? D.start : mfrom(Math.max(0, end - y * 12)); lineChart(host.querySelector("#sheet-chart"), [{ label: s.label, color: "var(--s1)", vals: s.v, fmt: (v) => fval(s, v) }], { from, h: 210, fmt: (v) => fval(s, v).replace(/^−/, ""), zero: s.mode === "diff" && Math.min(...s.v.filter((x) => x != null)) < 0 }); };
+    draw(10);
+    host.querySelectorAll("#rng button").forEach((b) => b.addEventListener("click", () => { host.querySelectorAll("#rng button").forEach((x) => x.setAttribute("aria-pressed", x === b)); draw(+b.dataset.y); }));
+  });
+}
+function sigValue(b) {
+  const v = b.value; if (v == null) return "n/a";
+  const u = { pp: "pts", k: "K" }[b.unit] || b.unit, a = Math.abs(v), rel = /year ago/.test(b.label);
+  const dec = a >= 100 ? 0 : ["%", "wks", "hrs", "K"].includes(u) ? (u === "K" ? 0 : 1) : 2;
+  return (v < 0 ? "−" : rel && v > 0 ? "+" : "") + fnum(a, dec) + (u === "%" || u === "K" ? u : u ? " " + u : "");
+}
+function signalSheet(b) {
+  openSheet(`<header><h2>${esc(b.label)}</h2><button class="close" aria-label="Close">×</button></header>
+    <div class="big num">${sigValue(b)}</div>
+    <div class="counts"><span class="pill g${b.status}"><span class="glyph">${GLYPH[b.status]}</span>${SNAME[b.status]} now</span>${b.status_yago != null ? `<span class="pill g${b.status_yago}"><span class="glyph">${GLYPH[b.status_yago]}</span>${SNAME[b.status_yago]} a year ago</span>` : ""}</div>
+    <p style="margin:12px 0 4px"><b>The rule.</b> ${esc(b.rule)}</p><p style="margin:0 0 10px"><b>Why it's here.</b> ${esc(b.why)}</p>
+    <div class="per" style="color:var(--muted);font-size:12.5px">Last 36 months, oldest to newest</div>
+    <div class="strip" style="height:14px">${[...b.track].map((c) => `<i class="${c === "-" ? "" : "s" + c}"></i>`).join("")}</div>
+    <div class="chart" id="sheet-chart"></div>
+    <p class="src">Underlying series: ${esc(S[b.series].label)}, ${mlabel(b.month, true)}. Source: ${esc(S[b.series].src)}.</p>`,
+  (host) => { const s = S[b.series]; lineChart(host.querySelector("#sheet-chart"), [{ label: s.label, color: "var(--s1)", vals: s.v, fmt: (v) => fval(s, v) }], { from: mfrom(Math.max(0, midx(s.end) - 120)), h: 190, fmt: (v) => fval(s, v).replace(/^−/, "") }); });
+}
+
+/* ---------- views ---------- */
+const V = {};
+V.board = (el) => {
+  const b = D.board, cnt = [0, 1, 2].map((k) => b.filter((x) => x.status === k).length), H = D.heat, hNow = H.all[H.all.length - 1];
+  const at = (m) => H.all[H.months.indexOf(m)];
+  const groups = [["leading", "Leading", "turn first"], ["coincident", "Coincident", "where we are"], ["lagging", "Lagging", "confirm later"], ["stress", "Stress", "credit and households"]];
+  const stale = BR.jobs_month && S.unrate.month > BR.jobs_month ? `<div class="stale">New data has arrived since this note was written. The numbers below are current; the write-up covers ${mlabel(BR.jobs_month, true)}.</div>` : "";
+  const flashing = b.filter((x) => x.status > 0).sort((a, c) => c.status - a.status);
+  const sig = (x) => `<button class="sig" data-sig="${x.key}"><span class="glyph g${x.status}" style="margin-top:4px">${GLYPH[x.status]}</span><span><span class="t">${esc(x.label)}</span><br><span class="r">${esc(x.rule)}</span></span><span class="v num">${sigValue(x)}</span></button>`;
+  el.innerHTML = `
+  <section class="panel brief">${stale}<h2>${esc(BR.headline || "")}</h2>${(BR.paragraphs || []).map((p) => `<p>${esc(p)}</p>`).join("")}
+    ${BR.macro ? `<div class="lens"><b>Big picture.</b> ${esc(BR.macro)}</div>` : ""}${BR.micro ? `<div class="lens"><b>On the ground.</b> ${esc(BR.micro)}</div>` : ""}
+    ${BR.watch ? `<h3 style="font-size:13px;color:var(--muted);margin:12px 0 2px">What to watch next</h3><ul>${BR.watch.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}
+    ${BR.insight ? `<div class="insight"><h3>What most analysts miss</h3><p>${esc(BR.insight)}</p></div>` : ""}</section>
+  <section class="panel"><h2>Signal board</h2><p class="lede">${b.length} recession indicators, each scored against a fixed, published rule. Tap a lamp for its rule and history.</p>
+    <div class="heat-top"><span class="big num">${Math.round(hNow)}</span><span class="of">heat, out of 100<br>a year ago: <b class="num">${Math.round(H.all[H.all.length - 13])}</b></span></div>
+    <div class="counts">${[2, 1, 0].map((k) => `<span class="pill g${k}"><span class="glyph">${GLYPH[k]}</span>${cnt[k]} ${SNAME[k].toLowerCase()}</span>`).join("")}</div>
+    ${groups.map(([g, name, sub]) => { const xs = b.filter((x) => x.group === g); return `<div class="board-group"><h3><span>${name} <span style="font-weight:400">· ${sub}</span></span><span class="num">${Math.round(H[g][H[g].length - 1])}</span></h3><div class="lamps">${xs.map((x) => `<button class="lamp s${x.status}" data-sig="${x.key}" aria-label="${esc(x.label)}: ${SNAME[x.status]}" title="${esc(x.label)}">${GLYPH[x.status]}</button>`).join("")}</div></div>`; }).join("")}
+    <p class="note">Heat is the share of the maximum possible score: a watch counts half, a warning counts full.</p></section>
+  <section class="panel"><h2>Heat since 2006</h2><p class="lede">The same rules run on past data. It read ${Math.round(at("2007-06"))} in June 2007, ${Math.round(at("2007-12"))} in December 2007 as the recession began, and ${Math.round(at("2008-06"))} by June 2008.</p>
+    <div class="chart" id="heat-chart"></div><div class="legend"><span><i style="background:var(--s1)"></i>All signals</span><span><i style="background:var(--s2)"></i>Leading only</span></div>
+    <p class="note">Back-history uses today's revised data, which is cleaner than what was known at the time. The 2020 recession came from outside the economy, so nothing here saw it coming. Read this as context, not as a probability.</p></section>
+  <section class="panel"><h2>Flashing now</h2><p class="lede">${flashing.length ? "Every signal that is not calm, worst first." : "Nothing is flashing."}</p>${flashing.map(sig).join("")}
+    <details class="all"><summary>Show all ${b.length} signals</summary>${groups.map(([g, name]) => `<h3 style="font-size:13px;color:var(--muted);margin:12px 0 0">${name}</h3>` + b.filter((x) => x.group === g).map(sig).join("")).join("")}</details></section>`;
+  lineChart(el.querySelector("#heat-chart"), [{ label: "All signals", short: "All", color: "var(--s1)", vals: H.all, fmt: (v) => Math.round(v) }, { label: "Leading only", short: "Leading", color: "var(--s2)", vals: H.leading, fmt: (v) => Math.round(v) }], { h: 200, fmt: (v) => Math.round(v), zero: true, title: "Signal heat since 2006" });
+};
+
+const CYCLE = {
+  leading: ["yc_10y3m", "yc_prob", "claims", "cont_claims", "ism_mfg", "ism_svc", "regional", "philly_orders", "permits", "starts", "capex_orders", "mfg_hours", "temp_help", "openings", "quits", "sentiment", "vehicles", "hy_spread", "nfci", "sloos", "sp500"],
+  coincident: ["payroll_3m", "cyclical_3m", "diffusion", "sahm", "indpro", "real_income", "real_pce", "real_retail", "real_sales", "hours_index", "cfnai3", "gdp", "gdi", "gdpnow", "cp_prob"],
+  lagging: ["unrate", "dur_mean", "dur_median", "perm_losers", "inv_sales", "ci_loans", "ulc"],
+  stress: ["real_wage", "saving", "debt_service", "cc_delinq", "cc_chargeoff", "cons_delinq", "mtg_delinq", "biz_delinq", "claims_ratio", "bbb_spread", "mortgage_rate"],
+};
+const CYCLE_LEDE = {
+  leading: "These move before the economy does. Rates, credit, orders, hiring plans and weekly layoffs.",
+  coincident: "These describe the economy right now. Jobs, income, output and spending are what NBER uses to date recessions.",
+  lagging: "These turn after the economy has. They confirm a downturn and tell you how deep it is.",
+  stress: "Where households and lenders show strain: pay against prices, savings, and late payments.",
+};
+let cycleTab = "leading";
+V.cycle = (el) => {
+  const names = { leading: "Leading", coincident: "Coincident", lagging: "Lagging", stress: "Stress" };
+  const I = (D.manual || {}).ism;
+  const ismT = (d, name) => d ? `<h3 style="font-size:14px;margin:14px 0 4px">${name}, ${mlabel(d.month, true)}</h3><table><tr><th>Index</th><th>Latest</th><th>Prior month</th><th>Change</th></tr>${d.rows.map((r) => `<tr><td>${esc(r[0])}</td><td class="num">${r[1].toFixed(1)}</td><td class="num">${r[2].toFixed(1)}</td><td class="num">${sign(r[1] - r[2])}${Math.abs(r[1] - r[2]).toFixed(1)}</td></tr>`).join("")}</table>` : "";
+  el.innerHTML = `<div class="seg" id="cseg">${Object.keys(names).map((k) => `<button data-k="${k}" aria-pressed="${k === cycleTab}">${names[k]}</button>`).join("")}</div>
+  ${panel(names[cycleTab] + " indicators", CYCLE_LEDE[cycleTab], rows(CYCLE[cycleTab]), QNOTE)}
+  ${cycleTab === "leading" && I ? panel("Inside the ISM surveys", "Above 50 means more firms report growth than decline. Recorded each month from ISM's public release.", ismT(I.mfg_detail, "Manufacturing") + ismT(I.svc_detail, "Services"), `Source: <a href="${I.url_mfg}" target="_blank" rel="noopener">ISM Report On Business</a>. Next manufacturing release ${dlabel(I.next_mfg)}, services ${dlabel(I.next_svc)}.`) : ""}`;
+  el.querySelectorAll("#cseg button").forEach((b) => b.addEventListener("click", () => { cycleTab = b.dataset.k; V.cycle(el); wire(el); }));
+};
+
+V.jobs = (el) => {
+  const pc = S.payroll_chg, n = 24, vals = pc.v.slice(-n), end = midx(pc.end), labs = vals.map((_, i) => mlabel(mfrom(end - n + 1 + i)));
+  const inds = Object.keys(S).filter((k) => k.startsWith("i_") && k !== "i_federal").map((k) => { const s = S[k], e = s.v.length - 1; return [s.label, s.v[e] - s.v[e - 12]]; }).sort((a, b) => b[1] - a[1]);
+  const jl = S.job_losers.value, other = jl - S.perm_losers.value - S.temp_layoff.value, U = S.unemployed.value;
+  const why = [["Lost a job for good", S.perm_losers.value], ["On temporary layoff", S.temp_layoff.value], ["Temp job ended", other], ["Quit", S.job_leavers.value], ["Came back to look (re-entrants)", S.reentrants.value], ["Looking for a first job", S.new_entrants.value]];
+  const demo = [["By race and ethnicity", ["u_white", "u_black", "u_hisp", "u_asian"]], ["By age", ["u_teen", "u_young", "u_prime"]], ["By education (age 25+)", ["u_lths", "u_hs", "u_some", "u_ba"]]];
+  el.innerHTML = `
+  ${panel("The headline numbers", "From the BLS monthly jobs report: one survey of households, one of employers.", rows(["unrate", "payroll_chg", "payroll_3m", "cyclical_3m", "diffusion", "adp"]), QNOTE)}
+  ${panel("Monthly payroll change", "Jobs added or lost each month, in thousands, as currently revised.", `<div class="chart" id="pay-chart"></div>`)}
+  ${panel("Six ways to count unemployment", "BLS publishes six rates, from the narrowest (U-1) to the broadest (U-6). The headline is U-3.", ladder(["u1", "u2", "unrate", "u4", "u5", "u6"]))}
+  ${panel("Why people are unemployed", `${fval(S.unemployed, U)} people were unemployed in ${mlabel(S.unemployed.month, true)}. Shares of that total:`, hbars(why.map(([l, v]) => [l, (100 * v) / U]), (v) => v.toFixed(0) + "%") , "Permanent job loss is the category that climbs in recessions. Re-entrants and new entrants raise the rate for a healthier reason: more people looking.") }
+  ${panel("How long they have been looking", "", rows(["u_lt5", "u_27plus", "long_share", "dur_mean", "dur_median", "perm_share"]))}
+  ${panel("Who is unemployed", "Unemployment rates by group, with the change from a year ago.", demo.map(([t, ks]) => `<h3 style="font-size:13px;color:var(--muted);margin:12px 0 0">${t}</h3>${ladder(ks)}`).join("") + rows(["bw_gap", "young_gap"]))}
+  ${panel("Where the jobs are", "Change in payroll jobs over the past 12 months, in thousands.", hbars(inds, (v) => sign(v) + fnum(v, 0)))}
+  ${panel("Hiring, quitting and layoffs", "From the BLS job openings survey (JOLTS), which runs a month behind the jobs report.", rows(["openings", "openings_per_u", "hires", "quits", "layoffs"]))}
+  ${panel("Pay and hours", "", rows(["ahe", "real_wage", "weekly_earn", "hours", "mfg_hours", "hours_index"]))}
+  ${panel("Who is working", "", rows(["part", "part_prime", "epop", "epop_prime", "full_time", "part_time", "multi_job"]))}`;
+  barChart(el.querySelector("#pay-chart"), labs, vals, (v) => sign(v) + fnum(v, 0) + "K", { title: "Monthly payroll change", long: vals.map((_, i) => mlabel(mfrom(end - n + 1 + i), true)) });
+};
+
+V.slack = (el) => {
+  const N = S.nilf.value, W = S.nilf_want.value, Mg = S.marginal.value, Dc = S.discouraged.value;
+  const fn = (l, v, sub, base) => `<div class="fn"><span>${l}</span><b class="num">${fval(S.nilf, v)}</b><i class="bar" style="width:${Math.max(0.6, (100 * v) / base).toFixed(1)}%"></i><span class="sub">${sub}</span></div>`;
+  const f = (k) => fnum(S[k].value, 0);
+  el.innerHTML = `
+  ${panel("People not looking for work", `The headline rate only counts people who searched for a job in the past four weeks. Everyone else without a job is "not in the labor force", whatever they would like to be doing.`,
+    `<div class="funnel">${fn("Not in the labor force", N, "Retirees, students, caregivers, people with disabilities, and everyone below.", N)}${fn("Want a job now", W, `1 in ${Math.round(N / W)} of them. None are counted as unemployed.`, N)}</div>
+     <p class="note" style="margin:12px 0 0">Zooming in on the ${fval(S.nilf, W)} who want a job:</p>
+     <div class="funnel">${fn("Want a job now", W, "Seasonally adjusted.", W)}${fn("Marginally attached", Mg, "Searched in the past year and could start now, but not in the past four weeks.", W)}${fn("Discouraged", Dc, "Stopped looking because they believe no job is available for them.", W)}</div>`,
+    "Marginally attached and discouraged counts are not seasonally adjusted, so compare them with the same month a year ago.")}
+  ${panel("The rate, counted wider", "Each step adds people the headline leaves out.", ladder(["unrate", "u4", "u5", "u6", "want_rate", "u_fixed_part"], { labels: ["Headline (U-3)", "+ discouraged (U-4)", "+ marginally attached (U-5)", "+ stuck in part-time (U-6)", "Unemployed + all who want a job", "Headline if participation had held"] }), esc(S.u_fixed_part.note) + " " + esc(S.want_rate.note))}
+  ${panel("Where people moved last month", `Monthly flows between the three states, in thousands, ${mlabel(S.f_ue.month, true)}.`,
+    `<svg class="flow-svg" viewBox="0 0 340 290" width="100%" role="img" aria-label="Labor force flows">
+      <defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z" fill="var(--muted)"/></marker></defs>
+      <g stroke="var(--muted)" stroke-width="1.5" fill="none" marker-end="url(#ah)">
+        <path d="M118 44H222"/><path d="M222 62H118"/>
+        <path d="M52 78L132 230"/><path d="M152 230L72 78"/>
+        <path d="M288 78L208 230"/><path d="M188 230L268 78"/></g>
+      <g><rect x="8" y="28" width="108" height="48" rx="8" fill="var(--sunk)"/><text class="n" x="62" y="48" text-anchor="middle">Employed</text><text x="62" y="65" text-anchor="middle">${fval(S.employed, S.employed.value)}</text>
+      <rect x="224" y="28" width="108" height="48" rx="8" fill="var(--sunk)"/><text class="n" x="278" y="48" text-anchor="middle">Unemployed</text><text x="278" y="65" text-anchor="middle">${fval(S.unemployed, S.unemployed.value)}</text>
+      <rect x="100" y="232" width="140" height="48" rx="8" fill="var(--sunk)"/><text class="n" x="170" y="252" text-anchor="middle">Not in labor force</text><text x="170" y="269" text-anchor="middle">${fval(S.nilf, N)}</text></g>
+      <text class="f" x="170" y="38" text-anchor="middle">lost job ${f("f_eu")}</text><text class="f" x="170" y="78" text-anchor="middle">hired ${f("f_ue")}</text>
+      <text class="f" x="74" y="176" text-anchor="end">left ${f("f_en")}</text><text class="f" x="100" y="112" text-anchor="start">hired ${f("f_ne")}</text>
+      <text class="f" x="266" y="176" text-anchor="start">gave up ${f("f_un")}</text><text class="f" x="224" y="140" text-anchor="end">started looking ${f("f_nu")}</text>
+    </svg>` + rows(["finding", "giving_up", "separation", "hire_from_out"]),
+    "When an unemployed person stops looking, the unemployment rate falls exactly as if they had been hired. The second row above shows how much of the improvement is that.")}
+  ${panel("Slack the headline leaves out", "", rows(["nilf_want", "want_share", "marginal", "discouraged", "pter", "pter_share", "u6_gap", "part_mask", "nilf"]), QNOTE)}`;
+};
+
+V.checks = (el) => {
+  const R = D.revisions.filter((r) => r.rev != null), dn = R.filter((r) => r.rev < 0).length, net = R.reduce((a, r) => a + r.rev, 0), BD = D.birth_death || {};
+  const recent = D.revisions.slice(-12);
+  el.innerHTML = `
+  ${panel("How much do payrolls get revised?", `Of the last ${R.length} months, ${dn} were revised down after first release. Net revision: <b class="num">${sign(net)}${fnum(net, 0)}K</b> jobs.`,
+    `<div class="scroll"><table><tr><th>Month</th><th>First print</th><th>Now</th><th>Revision</th></tr>${recent.slice().reverse().map((r) => `<tr><td>${mlabel(r.month, true)}</td><td class="num">${sign(r.first)}${fnum(r.first, 0)}K</td><td class="num">${r.rev == null ? "first print" : sign(r.latest) + fnum(r.latest, 0) + "K"}</td><td class="num ${r.rev == null ? "" : r.rev < 0 ? "dn-bad" : r.rev > 0 ? "up-good" : ""}">${r.rev == null ? "" : sign(r.rev) + fnum(r.rev, 0) + "K"}</td></tr>`).join("")}</table></div>`,
+    "First print is the number in the headlines on jobs day. Each month is revised twice in the following two reports, and again in the annual benchmark each February. A run of downward revisions means the first prints were too rosy, and it has tended to happen around turning points. Computed from archived releases (ALFRED, St. Louis Fed).")}
+  ${panel("Two surveys, two answers", "The payroll survey asks employers how many jobs they have. The household survey asks people whether they work. Over a year they should roughly agree.", rows(["hh_gap", "payrolls", "employed"]), esc(S.hh_gap.note))}
+  ${BD.months ? panel("Jobs BLS assumes, not counts", `New businesses are too young to be in the survey, so BLS adds a modeled estimate of their hiring. From ${mlabel(BD.from, true)} to ${mlabel(BD.to, true)} the model added <b class="num">${fnum(BD.sum12, 0)}K</b> jobs${BD.nsa_change12 != null ? `, against a total unadjusted payroll change of <b class="num">${sign(BD.nsa_change12)}${fnum(BD.nsa_change12, 0)}K</b>` : ""}.`, `<div class="chart" id="bd-chart"></div>`, `When the model's contribution is as large as total job growth, measured hiring at existing firms is close to flat. The model keeps adding jobs through turning points, which is why benchmark revisions run negative at the start of downturns. Source: <a href="${D.manual.birth_death_url || "https://www.bls.gov/web/empsit/cesbd.htm"}" target="_blank" rel="noopener">BLS birth-death model</a>, not seasonally adjusted.`) : ""}
+  ${panel("Independent cross-checks", "Three reads on the job market that do not depend on the BLS surveys.", rows(["adp", "claims4", "cont_claims", "kc_lmci"]))}
+  ${panel("Known gaps in the data", "", `<ul style="margin:0;padding-left:18px;display:grid;gap:8px;font-size:14px">
+    <li><b>October 2025 is missing.</b> The government shutdown stopped the household survey that month. Year-ago comparisons for October skip it, and quarter averages for Q4 2025 use November and December only.</li>
+    <li><b>Population controls change each January.</b> Household-survey levels (employed, labor force) can jump in January for reasons that have nothing to do with the economy. Rates are less affected.</li>
+    <li><b>Benchmark revision each February.</b> Payroll levels are re-anchored to unemployment-insurance tax records, which cover nearly every employer.</li>
+    <li><b>State and metro data lag by a month</b> and are revised more than national figures.</li></ul>`)}`;
+  if (BD.months) barChart(el.querySelector("#bd-chart"), BD.months.map((m) => mlabel(m)), BD.values, (v) => sign(v) + fnum(v, 0) + "K", { h: 150, title: "Birth-death model contribution by month", long: BD.months.map((m) => mlabel(m, true)) });
+};
+
+const GRID = { AK: [0, 0], ME: [10, 0], VT: [9, 1], NH: [10, 1], WA: [0, 2], ID: [1, 2], MT: [2, 2], ND: [3, 2], MN: [4, 2], IL: [5, 2], WI: [6, 2], MI: [7, 2], NY: [8, 2], RI: [9, 2], MA: [10, 2], OR: [0, 3], NV: [1, 3], WY: [2, 3], SD: [3, 3], IA: [4, 3], IN: [5, 3], OH: [6, 3], PA: [7, 3], NJ: [8, 3], CT: [9, 3], CA: [0, 4], UT: [1, 4], CO: [2, 4], NE: [3, 4], MO: [4, 4], KY: [5, 4], WV: [6, 4], VA: [7, 4], MD: [8, 4], DE: [9, 4], AZ: [1, 5], NM: [2, 5], KS: [3, 5], AR: [4, 5], TN: [5, 5], NC: [6, 5], SC: [7, 5], DC: [8, 5], OK: [3, 6], LA: [4, 6], MS: [5, 6], AL: [6, 6], GA: [7, 6], HI: [0, 7], TX: [3, 7], FL: [8, 7] };
+V.local = (el) => {
+  const st = (x) => (x.sahm == null ? -1 : x.sahm >= 0.5 ? 2 : x.sahm >= 0.3 ? 1 : 0), by = Object.fromEntries(D.states.map((x) => [x.st, x]));
+  const cnt = [0, 1, 2].map((k) => D.states.filter((x) => st(x) === k).length);
+  const top = D.states.slice().sort((a, b) => (b.sahm ?? -9) - (a.sahm ?? -9)).slice(0, 8);
+  const info = (x) => `<b>${esc(x.name)}</b> · unemployment ${x.ur.toFixed(1)}%, ${x.yoy == null ? "" : sign(x.yoy) + Math.abs(x.yoy).toFixed(1) + " pts from a year ago, "}Sahm reading ${x.sahm == null ? "n/a" : (x.sahm < 0 ? "−" : "") + Math.abs(x.sahm).toFixed(2)} <span class="g${st(x)}">${GLYPH[st(x)] || ""} ${["Calm", "Watch", "Tripped"][st(x)] || ""}</span>`;
+  el.innerHTML = `
+  ${panel("Which states are slipping", `The Sahm rule applied state by state, ${mlabel(D.states_month, true)}. A state trips it when its 3-month unemployment rate is half a point above its low of the past year.`,
+    `<div class="counts">${[2, 1, 0].map((k) => `<span class="pill g${k}"><span class="glyph">${GLYPH[k]}</span>${cnt[k]} ${["calm", "on watch", "tripped"][k]}</span>`).join("")}</div>
+     <div class="tiles">${Object.entries(GRID).map(([s, [c, r]]) => `<button class="tile s${st(by[s])}" style="grid-column:${c + 1};grid-row:${r + 1}" data-st="${s}" aria-label="${esc(by[s].name)}">${s}</button>`).join("")}</div>
+     <div class="statebox" id="statebox">${info(by.NC)}</div>` + rows(["state_breadth", "state_rising"]),
+    "Tap a state. The 2008 recession began with about a quarter of states tripped. A quarter also tripped in late 2023 with no recession, so treat this as a warning, not a verdict.")}
+  ${panel("Highest readings", "", `<table><tr><th>State</th><th>Rate</th><th>vs. yr ago</th><th>Sahm</th></tr>${top.map((x) => `<tr><td><span class="glyph g${st(x)}">${GLYPH[st(x)]}</span> ${esc(x.name)}</td><td class="num">${x.ur.toFixed(1)}%</td><td class="num">${x.yoy == null ? "n/a" : sign(x.yoy) + Math.abs(x.yoy).toFixed(1)}</td><td class="num">${x.sahm.toFixed(2)}</td></tr>`).join("")}</table>`)}
+  ${panel("North Carolina and Charlotte", "Unemployment rate: state and metro against the nation.", `<div class="chart" id="nc-chart"></div><div class="legend"><span><i style="background:var(--s1)"></i>North Carolina</span><span><i style="background:var(--s2)"></i>Charlotte metro</span><span><i style="background:var(--s3)"></i>United States</span></div>` + rows(["nc_ur", "clt_ur", "meck_ur", "nc_jobs", "clt_jobs", "nc_lf", "nc_claims", "nc_cont"]), "Metro and county figures run a month behind the state. Mecklenburg County is not seasonally adjusted, so compare it with the same month a year ago.")}`;
+  lineChart(el.querySelector("#nc-chart"), [{ label: "North Carolina", short: "NC", color: "var(--s1)", vals: S.nc_ur.v, fmt: (v) => v.toFixed(1) + "%" }, { label: "Charlotte metro", short: "Charlotte", color: "var(--s2)", vals: S.clt_ur.v, fmt: (v) => v.toFixed(1) + "%" }, { label: "United States", short: "US", color: "var(--s3)", vals: S.unrate.v, fmt: (v) => v.toFixed(1) + "%" }], { from: mfrom(midx(S.nc_ur.end) - 60), h: 200, fmt: (v) => v.toFixed(1) + "%", labels: true });
+  el.querySelectorAll(".tile").forEach((b) => b.addEventListener("click", () => { el.querySelectorAll(".tile").forEach((x) => x.setAttribute("aria-pressed", x === b)); el.querySelector("#statebox").innerHTML = info(by[b.dataset.st]); }));
+};
+
+/* ---------- shell ---------- */
+const TABS = [["board", "Board", '<path d="M4 5h16v14H4zM4 10h16M9 5v14M15 5v14"/>'], ["cycle", "Cycle", '<path d="M3 17c3 0 3-10 6-10s3 10 6 10 3-6 6-6"/>'], ["jobs", "Jobs", '<path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16"/>'], ["slack", "Not looking", '<circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6M17 4l3 3M20 4l-3 3"/>'], ["checks", "Data check", '<path d="M4 12l5 5L20 6"/>'], ["local", "States", '<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.4"/>']];
+let cur = (location.hash || "#board").slice(1); if (!V[cur]) cur = "board";
+function wire(el) {
+  el.querySelectorAll("[data-key]").forEach((b) => b.addEventListener("click", () => seriesSheet(b.dataset.key)));
+  el.querySelectorAll("[data-sig]").forEach((b) => b.addEventListener("click", () => signalSheet(D.board.find((x) => x.key === b.dataset.sig))));
+}
+function show(t) {
+  cur = t; history.replaceState(null, "", "#" + t);
+  const el = document.getElementById("view"); el.innerHTML = ""; V[t](el); wire(el);
+  document.querySelectorAll("#tabs button").forEach((b) => (b.dataset.t === t ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
+  window.scrollTo(0, 0);
+}
+document.getElementById("tabs").innerHTML = TABS.map(([k, n, p]) => `<button data-t="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>${n}</button>`).join("");
+document.querySelectorAll("#tabs button").forEach((b) => b.addEventListener("click", () => show(b.dataset.t)));
+document.getElementById("asof").innerHTML = `Jobs data: ${mlabel(S.unrate.month, true)}<br>Updated ${new Date(D.built).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`;
+show(cur);
+window.addEventListener("hashchange", () => { const t = location.hash.slice(1); if (V[t] && t !== cur) show(t); });
+let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (!document.getElementById("sheet-host").innerHTML) show(cur); }, 200); });
+</script>
